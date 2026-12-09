@@ -19,11 +19,11 @@ license=('LGPL-2.1-or-later')
 # 'libfprint-2.so' provide into the versioned soname (libfprint-2.so=2-64) that
 # fprintd depends on, so fprintd keeps working with no rebuild.
 provides=('libfprint' 'libfprint-2.so')
-conflicts=('libfprint')
+conflicts=('libfprint' 'libfprint-git')
 depends=('glib2' 'glibc' 'libgcc' 'libgudev' 'libgusb' 'openssl' 'pixman')
 # 'openssl' (3.x) supplies libcrypto for upstream's uru4000 driver. The egis0576
 # driver itself needs no crypto — it speaks the sensor's plaintext protocol.
-makedepends=('git' 'glib2-devel' 'gobject-introspection' 'meson'
+makedepends=('git' 'glib2-devel' 'gobject-introspection' 'meson' 'ninja'
              'python-gobject' 'python-cairo' 'systemd')
 options=('!lto')
 
@@ -31,7 +31,7 @@ options=('!lto')
 # repo (driver sources + the meson integration patch), pinned to a release tag.
 source=(
   "libfprint::git+https://gitlab.freedesktop.org/libfprint/libfprint.git#tag=v${pkgver}"
-  "libfprint-egis0576::git+https://github.com/PHILIPPDEV5396/libfprint-egis0576.git#tag=v0.5.1"
+  "libfprint-egis0576::git+https://github.com/nuhrds01-cmd/libfprint-egis0576.git#branch=main"
 )
 sha256sums=('SKIP'
             'SKIP')
@@ -53,6 +53,7 @@ build() {
   # arch-meson (shipped by the `meson` package) applies Arch's standard prefix,
   # libdir=lib, buildtype=plain and CFLAGS/LDFLAGS.
   arch-meson "$srcdir/libfprint" build \
+    -D egis0576_matcher=vendor \
     -D doc=false \
     -D gtk-examples=false \
     -D installed-tests=false \
