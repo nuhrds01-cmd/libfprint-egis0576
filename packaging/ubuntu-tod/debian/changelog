@@ -1,9 +1,18 @@
 libfprint-egis0576-tod (0.5.1) UNRELEASED; urgency=medium
 
-  * v0.5.0 with its release build fixed; no driver change.
+  * v0.5.0 with its release build fixed.
+  * Open fails when the device is cancelled or removed after the last
+    init or calibration check, instead of reporting success.
+  * Resume clears the one-shot frame retry. A suspend during frame
+    recovery no longer makes the next bad frame after wake fail
+    immediately.
+  * Fedora and Arch install checks capture strings before grep -q, so
+    pipefail cannot fail a correct build. Updating an existing release
+    publishes a draft once its commit is on the default branch.
   * tod-entry.c supplies fpi_device_emulation_mode_enabled, which this ABI
     does not export and the driver calls; without it the module did not
-    link. The driver source stays the one submitted upstream.
+    link. The symbol stays in the module, so the package does not need it
+    from libfprint.
 
  -- PHILIPPDEV5396 <PHILIPPDEV5396@outlook.de>  Tue, 22 Sep 2026 22:40:00 +0200
 
