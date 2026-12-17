@@ -181,8 +181,17 @@ install -Dm 0644 "$egisdir/integration/egis0576-fprintd-wait.conf" \
     internal fpi_device_emulation_mode_enabled(), which the in-tree build
     has and libfprint-2-tod-1 on Ubuntu 24.04 does not export. The module
     now supplies that symbol itself (packaging/ubuntu-tod/tod-entry.c), so
-    the driver source stays byte-identical to the one submitted upstream.
-- No driver change against v0.5.0.
+    the Ubuntu package does not need it from libfprint.
+- Driver fixes on top of that packaging repair:
+  * Open fails when the device is cancelled or removed after the last
+    init or calibration check, instead of reporting success.
+  * Resume clears the one-shot frame retry. A suspend during frame
+    recovery no longer makes the next bad frame after wake fail
+    immediately.
+  * Fedora and Arch install checks capture strings before grep -q, so
+    pipefail cannot fail a correct build. Updating an existing release
+    publishes a draft once its commit is on the default branch.
+  * Drop imp.txt, a leftover nohup error.
 
 * Tue Sep 22 2026 PHILIPPDEV5396 - 1.94.100-99.egis11
 - Update egis0576 driver to v0.5.0 -- the upstream-ready release.

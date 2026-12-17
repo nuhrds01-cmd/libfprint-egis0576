@@ -225,13 +225,17 @@ jobs:
           # debug strings that happened to carry the driver name; v0.5.0
           # shortened the state-machine names and it fell to 4, failing a
           # release whose library was perfectly correct.
-          strings "$soname_target" | grep -q '^FpDeviceEgis0576$' || {
+          # Capture once: `strings | grep -q` races under pipefail. grep -q
+          # exits on the first match while strings is still writing, strings
+          # gets SIGPIPE, and the pipeline fails even though the string was found.
+          lib_strings=$(strings "$soname_target")
+          grep -q '^FpDeviceEgis0576$' <<<"$lib_strings" || {
             echo "FAIL: FpDeviceEgis0576 type name not found in the installed .so"; exit 1;
           }
-          strings "$soname_target" | grep -q 'Egis Technology Inc. (aka. LighTuning) EH576' || {
+          grep -q 'Egis Technology Inc. (aka. LighTuning) EH576' <<<"$lib_strings" || {
             echo "FAIL: the egis0576 driver full_name is not in the installed .so"; exit 1;
           }
-          strings "$soname_target" | grep -q 'drivers/egis0576/egis0576_proto.c' || {
+          grep -q 'drivers/egis0576/egis0576_proto.c' <<<"$lib_strings" || {
             echo "FAIL: the egis0576 transport is not in the installed .so"; exit 1;
           }
 
@@ -356,13 +360,15 @@ jobs:
           echo "== egis0576 driver compiled into the installed library =="
           # Strings the driver must contain by construction; a count of
           # "egis0576" substrings is not one (see the Fedora job).
-          strings "$soname_target" | grep -q 'Egis Technology Inc. (aka. LighTuning) EH576' || {
+          # Same pipefail capture as the Debian leg: do not pipe strings into grep -q.
+          lib_strings=$(strings "$soname_target")
+          grep -q 'Egis Technology Inc. (aka. LighTuning) EH576' <<<"$lib_strings" || {
             echo "FAIL: the egis0576 driver full_name is not in the installed .so"; exit 1;
           }
-          strings "$soname_target" | grep -q 'drivers/egis0576/egis0576_proto.c' || {
+          grep -q 'drivers/egis0576/egis0576_proto.c' <<<"$lib_strings" || {
             echo "FAIL: the egis0576 transport is not in the installed .so"; exit 1;
           }
-          strings "$soname_target" | grep -q '^FpDeviceEgis0576$' || {
+          grep -q '^FpDeviceEgis0576$' <<<"$lib_strings" || {
             echo "FAIL: FpDeviceEgis0576 type name not found in the installed .so"; exit 1;
           }
 
@@ -718,6 +724,14 @@ jobs:
 
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+            # A tag cut off the default branch is created as a draft. Once that
+            # commit is on the default branch, a re-run must publish it.
+            # `gh release upload` does not change draft state.
+            if [ "$IS_DRAFT" = "true" ]; then
+              gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft
+            else
+              gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+            fi
           else
             gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" \
               --title "$TAG" --generate-notes "${draft_flag[@]}"

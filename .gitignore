@@ -1,3 +1,6 @@
+# Accidental nohup leftover (see imp.txt history).
+imp.txt
+
 # --- Build artifacts ---
 builddir/
 build/

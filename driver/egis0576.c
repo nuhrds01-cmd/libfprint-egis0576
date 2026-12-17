@@ -1034,6 +1034,29 @@ open_fail (FpDevice *dev, GError *error)
   fpi_device_open_complete (dev, error);
 }
 
+/* Init and calibration only notice a cancel at a few state entries. A cancel
+ * or removal that lands after the last check (DC-cache callback, INIT_REAPPLY,
+ * CAL_WRITE / CAL_APPLY, or between init completion and calibration) must
+ * still fail the open instead of reporting success. */
+static gboolean
+open_abort_if_needed (FpDevice *dev)
+{
+  FpDeviceEgis0576 *self = FPI_DEVICE_EGIS0576 (dev);
+  gboolean removed = FALSE;
+  GError *error = NULL;
+
+  g_object_get (self, "removed", &removed, NULL);
+  if (removed)
+    error = fpi_device_error_new (FP_DEVICE_ERROR_REMOVED);
+  else if (fpi_device_action_is_cancelled (dev))
+    error = g_error_new_literal (G_IO_ERROR, G_IO_ERROR_CANCELLED, "cancelled");
+  else
+    return FALSE;
+
+  open_fail (dev, error);
+  return TRUE;
+}
+
 static void
 open_calibrate_done (FpiSsm *cal, FpDevice *dev, GError *error)
 {
@@ -1045,6 +1068,11 @@ open_calibrate_done (FpiSsm *cal, FpDevice *dev, GError *error)
   if (error && g_error_matches (error, G_IO_ERROR, G_IO_ERROR_CANCELLED))
     {
       open_fail (dev, error);
+      return;
+    }
+  if (open_abort_if_needed (dev))
+    {
+      g_clear_error (&error);
       return;
     }
   self->needs_reinit = FALSE;
@@ -1072,6 +1100,8 @@ open_init_done (FpiSsm *init, FpDevice *dev, GError *error)
       open_fail (dev, error);
       return;
     }
+  if (open_abort_if_needed (dev))
+    return;
   if (egis_dev_get_calibration (self->sensor) >= 0)
     {
       open_calibrate_done (NULL, dev, NULL);
@@ -1280,6 +1310,10 @@ egis0576_resume (FpDevice *dev)
   if (self->parked)
     {
       self->parked = FALSE;
+      /* Suspend may have parked in CAP_RECOVER, or interrupted the recovery
+       * re-init, with frame_retried already set. Resume brings the sensor up
+       * itself, so that attempt must not consume the one-shot frame retry. */
+      self->frame_retried = FALSE;
       fpi_ssm_jump_to_state (self->ssm, CAP_REINIT);
     }
 }
